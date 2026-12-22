@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slovar & Test</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: #121212; color: #ffffff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+  h1 { font-size: 22px; margin-bottom: 15px; color: #4ade80; text-align: center; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; width: 100%; max-width: 400px; }
+  .tab { flex: 1; padding: 12px; border: none; border-radius: 10px; background: #1f2937; color: #9ca3af; font-size: 15px; font-weight: bold; cursor: pointer; }
+  .tab.active { background: #2563eb; color: #ffffff; }
+  .card { background: #1e293b; border: 2px solid #334155; border-radius: 18px; width: 100%; max-width: 400px; min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 25px; text-align: center; cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+  .word { font-size: 32px; font-weight: bold; color: #38bdf8; margin-bottom: 8px; }
+  .ipa { font-size: 16px; color: #94a3b8; margin-bottom: 12px; }
+  .trans { font-size: 21px; color: #fbbf24; font-weight: 600; display: none; margin-top: 10px; }
+  .trans.show { display: block; }
+  .hint { font-size: 13px; color: #64748b; margin-top: 15px; }
+  .controls { display: flex; gap: 10px; width: 100%; max-width: 400px; margin-top: 20px; }
+  button.btn { flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; background: #334155; color: #fff; }
+  button.btn-speak { background: #059669; }
+  button.btn-test { background: #2563eb; }
+  .counter { margin-top: 15px; color: #9ca3af; font-size: 14px; text-align: center; }
+  #quiz-box { display: none; width: 100%; max-width: 400px; flex-direction: column; gap: 12px; }
+  .option { padding: 15px; background: #1e293b; border: 2px solid #334155; border-radius: 12px; color: #fff; font-size: 17px; text-align: left; cursor: pointer; transition: 0.15s; }
+  .option.correct { background: #065f46; border-color: #10b981; }
+  .option.wrong { background: #7f1d1d; border-color: #ef4444; }
+</style>
+</head>
+<body>
+
+  <h1>📚 English Slovar & Test</h1>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-cards" onclick="switchMode('cards')">1. Учить слова</button>
+    <button class="tab" id="tab-quiz" onclick="switchMode('quiz')">2. Сдать тест</button>
+  </div>
+
+  <!-- Режим изучения карточек -->
+  <div id="cards-box" style="width:100%; max-width:400px; display:flex; flex-direction:column; align-items:center;">
+    <div class="card" onclick="toggleTrans()">
+      <div class="word" id="word">Clever</div>
+      <div class="ipa" id="ipa">/ˈklev.ər/</div>
+      <div class="trans" id="trans">Akylly / Умный</div>
+      <div class="hint" id="hint">Нажми на карточку, чтобы увидеть перевод</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" onclick="prevWord()">⬅ Назад</button>
+      <button class="btn btn-speak" onclick="speakWord(words[idx].en)">🔊 Звук</button>
+      <button class="btn" onclick="nextWord()">Вперёд ➡</button>
+    </div>
+    <div class="counter" id="counter">1 / 10</div>
+    <button class="btn btn-test" style="width:100%; margin-top:15px;" onclick="switchMode('quiz')">Готов! Начать тест ➡</button>
+  </div>
+
+  <!-- Режим теста -->
+  <div id="quiz-box">
+    <div class="card" style="min-height: 150px; cursor: default;">
+      <div class="word" id="q-word" style="font-size: 26px;">Clever</div>
+      <div class="ipa" id="q-ipa">/ˈklev.ər/</div>
+      <button class="btn btn-speak" id="q-speak" style="padding: 8px 16px; font-size: 14px;" onclick="speakCurrentQuiz()">🔊 Послушать</button>
+    </div>
+    <div id="options" style="display:flex; flex-direction:column; gap:10px;"></div>
+    <div class="counter" id="q-score">Вопрос 1 / 10 • Счёт: 0</div>
+  </div>
+
+<script>
+  const words = [
+    { en: "Clever", ipa: "/ˈklev.ər/", tr: "Akylly, zehinli (Умный)" },
+    { en: "Brave", ipa: "/breɪv/", tr: "Batyr, gorkmazak (Храбрый)" },
+    { en: "Curious", ipa: "/ˈkjʊə.ri.əs/", tr: "Bilesigeliji (Любопытный)" },
+    { en: "Riddle", ipa: "/ˈrɪd.əl/", tr: "Tapmaça (Загадка)" },
+    { en: "Solve", ipa: "/sɒlv/", tr: "Çözmek (Решать)" },
+    { en: "Guess", ipa: "/ɡes/", tr: "Çaklamak, tapmak (Угадывать)" },
+    { en: "Winner", ipa: "/ˈwɪn.ər/", tr: "Ýeňiji (Победитель)" },
+    { en: "Challenge", ipa: "/ˈtʃæl.ɪndʒ/", tr: "Kyn ýumuş, bäsleşik (Вызов)" },
+    { en: "Proud", ipa: "/praʊd/", tr: "Buýsançly (Гордый)" },
+    { en: "Talented", ipa: "/ˈtæl.ən.tɪd/", tr: "Zehinli (Талантливый)" }
+  ];
+
+  let idx = 0;
+  let score = 0;
+  let qIdx = 0;
+  let quizList = [];
+  let locked = false;
+
+  function renderCard() {
+    document.getElementById('word').textContent = words[idx].en;
+    document.getElementById('ipa').textContent = words[idx].ipa;
+    document.getElementById('trans').textContent = words[idx].tr;
+    document.getElementById('trans').classList.remove('show');
+    document.getElementById('hint').style.display = 'block';
+    document.getElementById('counter').textContent = `${idx + 1} / ${words.length}`;
+  }
+
+  function toggleTrans() {
+    const t = document.getElementById('trans');
+    t.classList.toggle('show');
+    document.getElementById('hint').style.display = t.classList.contains('show') ? 'none' : 'block';
+  }
+
+  function nextWord() { idx = (idx + 1) % words.length; renderCard(); }
+  function prevWord() { idx = (idx - 1 + words.length) % words.length; renderCard(); }
+
+  function speakWord(text) {
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      speechSynthesis.speak(u);
+    }
+  }
+
+  function speakCurrentQuiz() {
+    if (quizList[qIdx]) speakWord(quizList[qIdx].en);
+  }
+
+  function switchMode(mode) {
+    document.getElementById('tab-cards').classList.toggle('active', mode === 'cards');
+    document.getElementById('tab-quiz').classList.toggle('active', mode === 'quiz');
+    document.getElementById('cards-box').style.display = mode === 'cards' ? 'flex' : 'none';
+    document.getElementById('quiz-box').style.display = mode === 'quiz' ? 'flex' : 'none';
+    if (mode === 'quiz') {
+      score = 0;
+      qIdx = 0;
+      quizList = [...words].sort(() => Math.random() - 0.5);
+      renderQuiz();
+    }
+  }
+
+  function renderQuiz() {
+    locked = false;
+    if (qIdx >= quizList.length) {
+      const percent = Math.round((score / quizList.length) * 100);
+      const passed = percent >= 70 ? "СДАНО! 🏆" : "Попробуй ещё раз 💪";
+      document.getElementById('q-word').textContent = passed;
+      document.getElementById('q-ipa').textContent = `Результат: ${score} из ${quizList.length} (${percent}%)`;
+      document.getElementById('q-speak').style.display = 'none';
+      document.getElementById('q-score').textContent = '';
+      document.getElementById('options').innerHTML = `
+        <button class="btn btn-speak" onclick="copyResult(${score}, ${quizList.length}, ${percent})">📋 Скопировать результат для отправки</button>
+        <button class="btn" onclick="switchMode('quiz')">🔄 Пройти тест заново</button>
+      `;
+      return;
+    }
+
+    document.getElementById('q-speak').style.display = 'inline-block';
+    const current = quizList[qIdx];
+    const reverse = qIdx % 2 === 1; // Чередуем: EN->TR и TR->EN
+
+    document.getElementById('q-word').textContent = reverse ? current.tr : current.en;
+    document.getElementById('q-ipa').textContent = reverse ? "Выбери английское слово:" : current.ipa;
+    document.getElementById('q-speak').style.display = reverse ? 'none' : 'inline-block';
+    document.getElementById('q-score').textContent = `Вопрос ${qIdx + 1} / ${quizList.length} • Счёт: ${score}`;
+
+    const correctAns = reverse ? current.en : current.tr;
+    let opts = [correctAns];
+    while (opts.length < 3) {
+      let randItem = words[Math.floor(Math.random() * words.length)];
+      let randVal = reverse ? randItem.en : randItem.tr;
+      if (!opts.includes(randVal)) opts.push(randVal);
+    }
+    opts.sort(() => Math.random() - 0.5);
+
+    const box = document.getElementById('options');
+    box.innerHTML = '';
+    opts.forEach(opt => {
+      const b = document.createElement('button');
+      b.className = 'option';
+      b.textContent = opt;
+      b.onclick = () => {
+        if (locked) return;
+        locked = true;
+        if (opt === correctAns) {
+          b.classList.add('correct');
+          score++;
+          speakWord(current.en);
+        } else {
+          b.classList.add('wrong');
+          Array.from(box.children).forEach(btn => {
+            if (btn.textContent === correctAns) btn.classList.add('correct');
+          });
+        }
+        setTimeout(() => { qIdx++; renderQuiz(); }, 900);
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function copyResult(s, total, pct) {
+    const text = `📚 English Test Результат: ${s}/${total} (${pct}%)`;
+    navigator.clipboard.writeText(text).then(() => {
+      alert("Результат скопирован! Теперь вставьте его в чат.");
+    });
+  }
+
+  renderCard();
+</script>
+</body>
+</html>
